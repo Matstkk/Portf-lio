@@ -119,8 +119,50 @@
   .hero-content {
     position: relative;
     z-index: 1;
-    max-width: 750px;
+    max-width: 1000px;
+    display: flex;
+    align-items: center;
+    gap: 4rem;
   }
+
+  /* 3D PLANET */
+  .hero-3d-wrap {
+    flex-shrink: 0;
+    width: 220px;
+    height: 220px;
+    position: relative;
+    cursor: grab;
+  }
+  .hero-3d-wrap:active { cursor: grabbing; }
+
+  #globeCanvas {
+    width: 100% !important;
+    height: 100% !important;
+    border-radius: 50%;
+    display: block;
+    filter: drop-shadow(0 0 30px rgba(59,130,246,0.45)) drop-shadow(0 0 60px rgba(59,130,246,0.2));
+    animation: globeFloat 5s ease-in-out infinite;
+  }
+
+  @keyframes globeFloat {
+    0%,100% { transform: translateY(0); }
+    50%      { transform: translateY(-14px); }
+  }
+
+  .globe-hint {
+    position: absolute;
+    bottom: -24px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 0.65rem;
+    color: var(--muted);
+    white-space: nowrap;
+    font-family: var(--font-body);
+    opacity: 0.7;
+    letter-spacing: 0.5px;
+  }
+
+  .hero-text-block { flex: 1; }
 
   .hero-badge {
     display: inline-flex;
@@ -699,6 +741,11 @@
     .nav-links a { font-size: 0.75rem; }
     section { padding: 4rem 1.5rem; }
     .hero { padding: 7rem 1.5rem 4rem; }
+    .hero-content { flex-direction: column; gap: 2rem; align-items: center; text-align: center; }
+    .hero-3d-wrap { width: 160px; height: 160px; }
+    #globeCanvas { border-radius: 50%; }
+    .hero-cta { justify-content: center; }
+    .hero-location { justify-content: center; }
     .contact-card { padding: 2rem 1.5rem; }
   }
 </style>
@@ -721,18 +768,29 @@
   <div class="hero-glow"></div>
   <div class="hero-glow2"></div>
   <div class="hero-content">
-    <div class="hero-badge">Disponível para projetos</div>
-    <h1>
-      Deivisson<br><em>Mateus</em><br>Feitosa
-    </h1>
-    <p class="hero-sub">
-      Engenheiro de Software & Criador Digital. Construo apps, bots inteligentes, experiências com IA e produtos digitais que as pessoas realmente usam.
-    </p>
-    <div class="hero-location">Maceió, Alagoas — Brasil</div>
-    <div class="hero-cta">
-      <a href="#projetos" class="btn btn-primary">Ver projetos →</a>
-      <a href="#contato" class="btn btn-outline">Entrar em contato</a>
+
+    <!-- GLOBO 3D WebGL -->
+    <div class="hero-3d-wrap" id="globeWrap">
+      <canvas id="globeCanvas"></canvas>
+      <div class="globe-hint">🖱️ arraste para girar</div>
     </div>
+
+    <!-- TEXTO -->
+    <div class="hero-text-block">
+      <div class="hero-badge">Disponível para projetos</div>
+      <h1>
+        Deivisson<br><em>Mateus</em><br>Feitosa
+      </h1>
+      <p class="hero-sub">
+        Engenheiro de Software & Criador Digital. Construo apps, bots inteligentes, experiências com IA e produtos digitais que as pessoas realmente usam.
+      </p>
+      <div class="hero-location">Maceió, Alagoas — Brasil</div>
+      <div class="hero-cta">
+        <a href="#projetos" class="btn btn-primary">Ver projetos →</a>
+        <a href="#contato" class="btn btn-outline">Entrar em contato</a>
+      </div>
+    </div>
+
   </div>
 </div>
 
@@ -997,6 +1055,244 @@
       if (target) target.scrollIntoView({ behavior: 'smooth' });
     });
   });
+
+  // ── GLOBO 3D WebGL ─────────────────────────────────────────────────────────
+  (function() {
+    const canvas = document.getElementById('globeCanvas');
+    if (!canvas) return;
+    const wrap = document.getElementById('globeWrap');
+
+    const SIZE = 220;
+    canvas.width  = SIZE * window.devicePixelRatio;
+    canvas.height = SIZE * window.devicePixelRatio;
+
+    const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+    if (!gl) return;
+
+    // Shaders
+    const vsSource = `
+      attribute vec3 aPos;
+      attribute vec2 aUV;
+      attribute vec3 aNorm;
+      uniform mat4 uMVP;
+      uniform mat4 uModel;
+      varying vec2 vUV;
+      varying vec3 vNorm;
+      varying vec3 vPos;
+      void main(){
+        vUV   = aUV;
+        vNorm = (uModel * vec4(aNorm,0.0)).xyz;
+        vPos  = aPos;
+        gl_Position = uMVP * vec4(aPos,1.0);
+      }
+    `;
+
+    const fsSource = `
+      precision mediump float;
+      varying vec2 vUV;
+      varying vec3 vNorm;
+      varying vec3 vPos;
+
+      // hash / noise para gerar textura procedural
+      float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+      float noise(vec2 p){
+        vec2 i=floor(p), f=fract(p);
+        f=f*f*(3.0-2.0*f);
+        float a=hash(i), b=hash(i+vec2(1,0)), c=hash(i+vec2(0,1)), d=hash(i+vec2(1,1));
+        return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
+      }
+      float fbm(vec2 p){
+        float v=0.0,a=0.5;
+        for(int i=0;i<6;i++){ v+=a*noise(p); p*=2.1; a*=0.5; }
+        return v;
+      }
+
+      void main(){
+        // luz direcional (sol à direita-cima)
+        vec3 light = normalize(vec3(1.2, 0.8, 1.0));
+        vec3 norm   = normalize(vNorm);
+        float diff  = max(dot(norm, light), 0.0);
+        float amb   = 0.18;
+        float lit   = amb + (1.0 - amb) * diff;
+
+        // coordenadas esféricas
+        float lon = vUV.x * 6.2832;
+        float lat = (vUV.y - 0.5) * 3.14159;
+
+        // terrain noise baseado em UV
+        vec2 uv2 = vUV * vec2(6.0, 3.0);
+        float land = fbm(uv2 + vec2(3.7, 1.3));
+        float mtn  = fbm(uv2 * 2.0 + vec2(0.5, 0.9));
+
+        // polos
+        float polar = smoothstep(0.35, 0.48, abs(vUV.y - 0.5));
+
+        // cores
+        vec3 deepSea   = vec3(0.03, 0.12, 0.35);
+        vec3 sea       = vec3(0.06, 0.28, 0.68);
+        vec3 shallowSea= vec3(0.10, 0.45, 0.75);
+        vec3 sand      = vec3(0.76, 0.69, 0.45);
+        vec3 grassLow  = vec3(0.15, 0.52, 0.20);
+        vec3 grassHigh = vec3(0.08, 0.38, 0.14);
+        vec3 rock      = vec3(0.42, 0.36, 0.28);
+        vec3 snowColor = vec3(0.92, 0.94, 0.98);
+
+        float thresh = 0.50;
+        vec3 color;
+        if(land < thresh - 0.07){
+          float t = smoothstep(0.0, thresh-0.07, land);
+          color = mix(deepSea, sea, t);
+        } else if(land < thresh){
+          float t = (land - (thresh-0.07)) / 0.07;
+          color = mix(sea, shallowSea, t);
+        } else {
+          float t = (land - thresh) / (1.0 - thresh);
+          if(t < 0.06)      color = mix(shallowSea, sand, t/0.06);
+          else if(t < 0.25) color = mix(sand, grassLow, (t-0.06)/0.19);
+          else if(t < 0.55) color = mix(grassLow, grassHigh, (t-0.25)/0.30);
+          else if(t < 0.75) color = mix(grassHigh, rock, (t-0.55)/0.20);
+          else               color = mix(rock, snowColor, (t-0.75)/0.25);
+        }
+
+        // neve nos polos
+        color = mix(color, snowColor, smoothstep(0.30, 0.48, abs(vUV.y - 0.5)));
+
+        // nuvens sutis
+        float cloud = fbm(uv2 * 1.3 + vec2(1.1, 2.7));
+        float cloudAlpha = smoothstep(0.60, 0.75, cloud) * 0.65;
+        color = mix(color, vec3(1.0), cloudAlpha);
+
+        // brilho especular no oceano
+        vec3 viewDir = normalize(vec3(0.0,0.0,1.0));
+        vec3 halfV   = normalize(light + viewDir);
+        float spec   = pow(max(dot(norm, halfV),0.0), 32.0);
+        if(land < thresh) color += spec * 0.3;
+
+        // halo atmosférico
+        float fresnel = 1.0 - max(dot(norm, viewDir), 0.0);
+        fresnel = pow(fresnel, 2.8);
+        vec3 atm = vec3(0.20, 0.55, 1.0);
+        color = mix(color, atm, fresnel * 0.55);
+
+        gl_FragColor = vec4(color * lit, 1.0);
+      }
+    `;
+
+    function compileShader(src, type){
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      return sh;
+    }
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compileShader(vsSource, gl.VERTEX_SHADER));
+    gl.attachShader(prog, compileShader(fsSource, gl.FRAGMENT_SHADER));
+    gl.linkProgram(prog);
+    gl.useProgram(prog);
+
+    // Gerar esfera
+    const SEGMENTS = 80;
+    const verts=[], uvs=[], norms=[], inds=[];
+    for(let lat=0;lat<=SEGMENTS;lat++){
+      const theta = lat * Math.PI / SEGMENTS;
+      const sinT  = Math.sin(theta), cosT = Math.cos(theta);
+      for(let lon=0;lon<=SEGMENTS;lon++){
+        const phi  = lon * 2 * Math.PI / SEGMENTS;
+        const sinP = Math.sin(phi), cosP = Math.cos(phi);
+        const x = cosP * sinT, y = cosT, z = sinP * sinT;
+        verts.push(x, y, z);
+        norms.push(x, y, z);
+        uvs.push(lon/SEGMENTS, lat/SEGMENTS);
+      }
+    }
+    for(let lat=0;lat<SEGMENTS;lat++){
+      for(let lon=0;lon<SEGMENTS;lon++){
+        const a=lat*(SEGMENTS+1)+lon;
+        inds.push(a,a+1,a+SEGMENTS+1, a+1,a+SEGMENTS+2,a+SEGMENTS+1);
+      }
+    }
+
+    function mkBuf(data, attr, size, type){
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+      const loc = gl.getAttribLocation(prog, attr);
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, size, type||gl.FLOAT, false, 0, 0);
+    }
+    mkBuf(verts, 'aPos', 3);
+    mkBuf(uvs,   'aUV',  2);
+    mkBuf(norms, 'aNorm',3);
+    const idxBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuf);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(inds), gl.STATIC_DRAW);
+
+    const uMVP   = gl.getUniformLocation(prog, 'uMVP');
+    const uModel = gl.getUniformLocation(prog, 'uModel');
+
+    // Math helpers
+    function mat4(){return new Float32Array(16);}
+    function identity(m){m.fill(0);m[0]=m[5]=m[10]=m[15]=1;return m;}
+    function multiply(a,b){
+      const r=mat4();
+      for(let i=0;i<4;i++) for(let j=0;j<4;j++){
+        r[j*4+i]=0;
+        for(let k=0;k<4;k++) r[j*4+i]+=a[k*4+i]*b[j*4+k];
+      }
+      return r;
+    }
+    function rotY(t){const m=identity(mat4()),c=Math.cos(t),s=Math.sin(t);m[0]=c;m[8]=s;m[2]=-s;m[10]=c;return m;}
+    function rotX(t){const m=identity(mat4()),c=Math.cos(t),s=Math.sin(t);m[5]=c;m[6]=s;m[9]=-s;m[10]=c;return m;}
+    function perspective(fov,asp,n,f){
+      const m=mat4(),t=Math.tan(fov/2);
+      m[0]=1/(asp*t);m[5]=1/t;m[10]=(f+n)/(n-f);m[11]=-1;m[14]=2*f*n/(n-f);
+      return m;
+    }
+    function translate(tx,ty,tz){const m=identity(mat4());m[12]=tx;m[13]=ty;m[14]=tz;return m;}
+
+    // Drag state
+    let rotYaw=0, rotPitch=0.3;
+    let velYaw=0.004, velPitch=0;
+    let dragging=false, lastX=0, lastY=0;
+
+    function getXY(e){ return e.touches ? [e.touches[0].clientX, e.touches[0].clientY] : [e.clientX, e.clientY]; }
+
+    canvas.addEventListener('mousedown',  e=>{dragging=true;[lastX,lastY]=getXY(e);velYaw=0;velPitch=0;});
+    canvas.addEventListener('touchstart', e=>{dragging=true;[lastX,lastY]=getXY(e);velYaw=0;velPitch=0;e.preventDefault();},{passive:false});
+    window.addEventListener('mousemove',  e=>{if(!dragging)return;const[x,y]=getXY(e);const dx=x-lastX,dy=y-lastY;velYaw=dx*0.008;velPitch=dy*0.008;rotYaw+=dx*0.008;rotPitch+=dy*0.008;rotPitch=Math.max(-1.4,Math.min(1.4,rotPitch));lastX=x;lastY=y;});
+    window.addEventListener('touchmove',  e=>{if(!dragging)return;const[x,y]=getXY(e);const dx=x-lastX,dy=y-lastY;velYaw=dx*0.008;velPitch=dy*0.008;rotYaw+=dx*0.008;rotPitch+=dy*0.008;rotPitch=Math.max(-1.4,Math.min(1.4,rotPitch));lastX=x;lastY=y;e.preventDefault();},{passive:false});
+    window.addEventListener('mouseup',  ()=>{dragging=false;});
+    window.addEventListener('touchend', ()=>{dragging=false;});
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.viewport(0,0,canvas.width,canvas.height);
+
+    function render(){
+      requestAnimationFrame(render);
+      gl.clearColor(0,0,0,0);
+      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+
+      if(!dragging){
+        rotYaw   += velYaw;
+        velYaw   *= 0.97;
+        // auto-rotate lento quando parado
+        if(Math.abs(velYaw)<0.0015) rotYaw += 0.003;
+        velPitch *= 0.95;
+        rotPitch += velPitch;
+        rotPitch  = Math.max(-1.4, Math.min(1.4, rotPitch));
+      }
+
+      const model = multiply(rotX(rotPitch), rotY(rotYaw));
+      const view  = translate(0, 0, -2.6);
+      const proj  = perspective(0.9, 1.0, 0.1, 100);
+      const mvp   = multiply(proj, multiply(view, model));
+
+      gl.uniformMatrix4fv(uMVP,   false, mvp);
+      gl.uniformMatrix4fv(uModel, false, model);
+      gl.drawElements(gl.TRIANGLES, inds.length, gl.UNSIGNED_SHORT, 0);
+    }
+    render();
+  })();
 
   // Nav highlight on scroll
   const sections = document.querySelectorAll('section, .hero');
