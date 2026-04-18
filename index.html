@@ -423,6 +423,86 @@
     to   { width: 100%; }
   }
 
+  .card-hero-burger .card-hero {
+    background: linear-gradient(135deg, #1a0a00 0%, #3a1500 100%);
+    overflow: hidden;
+  }
+
+  .burger-flames {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 60%;
+    background: linear-gradient(to top, rgba(230,57,0,0.5), rgba(255,214,10,0.2), transparent);
+    animation: flameFlicker 1.5s ease-in-out infinite alternate;
+  }
+
+  @keyframes flameFlicker {
+    from { opacity: 0.6; transform: scaleY(1); }
+    to   { opacity: 1; transform: scaleY(1.08); }
+  }
+
+  .burger-orbit {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .burger-orbit-dot {
+    position: absolute;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: #ffd60a;
+    animation: orbitDot 3s linear infinite;
+    box-shadow: 0 0 8px #ffd60a;
+  }
+
+  @keyframes orbitDot {
+    0%   { transform: rotate(0deg) translateX(80px); }
+    100% { transform: rotate(360deg) translateX(80px); }
+  }
+
+  .card-login .card-hero {
+    background: linear-gradient(135deg, #0f0e1a 0%, #1a1030 100%);
+    overflow: hidden;
+  }
+
+  .login-grid-bg {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(167,139,250,0.08) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(167,139,250,0.08) 1px, transparent 1px);
+    background-size: 24px 24px;
+    animation: gridShift 8s linear infinite;
+  }
+
+  @keyframes gridShift {
+    from { background-position: 0 0; }
+    to   { background-position: 24px 24px; }
+  }
+
+  .login-pill {
+    position: absolute;
+    font-size: 0.55rem;
+    font-family: monospace;
+    color: rgba(167,139,250,0.6);
+    background: rgba(167,139,250,0.08);
+    border: 1px solid rgba(167,139,250,0.2);
+    padding: 2px 8px;
+    border-radius: 20px;
+    white-space: nowrap;
+    animation: pillFloat linear infinite;
+  }
+
+  @keyframes pillFloat {
+    0%   { transform: translateY(0); opacity: 0; }
+    10%  { opacity: 1; }
+    90%  { opacity: 1; }
+    100% { transform: translateY(-220px); opacity: 0; }
+  }
+
   .card-body { padding: 1.5rem; }
 
   .card-category {
@@ -766,16 +846,61 @@
       </div>
     </div>
 
+    <!-- HERO BURGER -->
+    <div class="project-card card-hero-burger">
+      <div class="card-hero">
+        <div class="burger-flames"></div>
+        <div class="burger-orbit">
+          <div class="burger-orbit-dot" style="animation-delay:0s;"></div>
+          <div class="burger-orbit-dot" style="animation-delay:0.5s;"></div>
+          <div class="burger-orbit-dot" style="animation-delay:1s;"></div>
+        </div>
+        <div class="card-icon" style="position:relative;z-index:2;font-size:3rem;">🍔</div>
+      </div>
+      <div class="card-body">
+        <div class="card-category" style="color:#ffd60a;">Site Completo</div>
+        <div class="card-title">Hero Burger</div>
+        <p class="card-desc">Cardápio digital temático de heróis com animações, carrossel, fluxo completo de pedido, checkout e confirmação. 8 hambúrgueres Marvel e DC.</p>
+        <div class="card-tags">
+          <span class="card-tag">HTML/CSS/JS</span>
+          <span class="card-tag">Animações</span>
+          <span class="card-tag">Multi-página</span>
+          <span class="card-tag">E-commerce</span>
+          <span class="card-tag">UI/UX</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOGIN PAGE -->
+    <div class="project-card card-login">
+      <div class="card-hero">
+        <div class="login-grid-bg"></div>
+        <div class="login-floating-words" id="loginWords"></div>
+        <div class="card-icon" style="position:relative;z-index:2;font-size:3rem;">🔐</div>
+      </div>
+      <div class="card-body">
+        <div class="card-category" style="color:#a78bfa;">UI / Autenticação</div>
+        <div class="card-title">Login Page</div>
+        <p class="card-desc">Página de login com mascote reativo, validação humorística em tempo real, barra de força de senha, login social e mood tracker animado.</p>
+        <div class="card-tags">
+          <span class="card-tag">HTML/CSS/JS</span>
+          <span class="card-tag">Animações</span>
+          <span class="card-tag">UX Criativo</span>
+          <span class="card-tag">Interativo</span>
+        </div>
+      </div>
+    </div>
+
   </div>
 
   <!-- STATS -->
   <div class="stats-row">
     <div class="stat-card">
-      <div class="stat-num">4+</div>
+      <div class="stat-num">6+</div>
       <div class="stat-label">Projetos entregues</div>
     </div>
     <div class="stat-card">
-      <div class="stat-num">3+</div>
+      <div class="stat-num">4+</div>
       <div class="stat-label">Plataformas distintas</div>
     </div>
     <div class="stat-card">
@@ -849,6 +974,23 @@
   // Nav highlight on scroll
   const sections = document.querySelectorAll('section, .hero');
   const navLinks = document.querySelectorAll('.nav-links a');
+
+  // Login card floating pills
+  const loginWords = ['login','senha','token','jwt','oauth','✓','erro 401','hash','session'];
+  const pillContainer = document.getElementById('loginWords');
+  if (pillContainer) {
+    setInterval(() => {
+      const pill = document.createElement('div');
+      pill.className = 'login-pill';
+      pill.style.left = (Math.random() * 80 + 5) + '%';
+      pill.style.bottom = '10px';
+      pill.style.animationDuration = (4 + Math.random() * 4) + 's';
+      pill.style.animationDelay = '0s';
+      pill.textContent = loginWords[Math.floor(Math.random() * loginWords.length)];
+      pillContainer.appendChild(pill);
+      setTimeout(() => pill.remove(), 9000);
+    }, 700);
+  }
 
   window.addEventListener('scroll', () => {
     let current = '';
